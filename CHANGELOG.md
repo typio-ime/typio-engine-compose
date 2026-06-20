@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Repository, package, binary, manifest, and engine-id renamed from
+  `basic`/`typio-engine-basic` to `compose`/`typio-engine-compose`.** The
+  `basic` framing understated the engine (its actual feature is the Latin
+  compose picker) and implied a "framework default" role that was never true
+  in code — the framework ships no engine and supports the zero-engine state.
+  Existing installs and config keys (`default_keyboard_engine = "basic"`,
+  `engines.basic.*`) must update to `compose` / `engines.compose.*` in one go.
+  No aliases; pre-1.0.
+
 ## [0.3.1] - 2026-06-19
 
 ### Changed

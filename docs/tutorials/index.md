@@ -1,6 +1,6 @@
 # Tutorials
 
-Step-by-step lessons that guarantee success. If you are new to `typio-engine-basic`, start here.
+Step-by-step lessons that guarantee success. If you are new to `typio-engine-compose`, start here.
 
 | Tutorial | What you will learn |
 |----------|---------------------|

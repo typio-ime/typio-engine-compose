@@ -1,6 +1,6 @@
-# Getting Started with typio-engine-basic
+# Getting Started with typio-engine-compose
 
-In this tutorial you will build the `typio-engine-basic` keyboard engine from source, verify it with the test suite, and point a Typio host at its manifest.
+In this tutorial you will build the `typio-engine-compose` keyboard engine from source, verify it with the test suite, and point a Typio host at its manifest.
 
 ## What you need
 
@@ -14,36 +14,36 @@ If you have not already done so, obtain the engine repository:
 
 ```bash
 cd /path/to/typio-project
-git clone <typio-engine-basic-repo-url> typio-engine-basic
+git clone <typio-engine-compose-repo-url> typio-engine-compose
 ```
 
 Your working tree should look like this:
 
 ```
-typio-engine-basic/
+typio-engine-compose/
 ├── src/
 ├── docs/
-└── typio-engine-basic.toml
+└── typio-engine-compose.toml
 ```
 
 ## Step 2 — Build the engine
 
 ```bash
-cd typio-engine-basic
+cd typio-engine-compose
 cargo build --release
 ```
 
 You will see output ending with:
 
 ```
-Compiling typio-engine-basic v0.1.0 (...)
+Compiling typio-engine-compose v0.1.0 (...)
 Finished `release` profile [...]
 ```
 
 The compiled worker is now at:
 
 ```
-target/release/typio-engine-basic
+target/release/typio-engine-compose
 ```
 
 ## Step 3 — Run the tests
@@ -70,7 +70,7 @@ All tests should pass.
 Run a protocol smoke test:
 
 ```bash
-target/release/typio-engine-basic <<'EOF'
+target/release/typio-engine-compose <<'EOF'
 availability
 shutdown
 EOF
@@ -91,11 +91,11 @@ Run the host against the repository root, which contains the manifest:
 typio --engine-dir "$PWD" --verbose
 ```
 
-The output should include `basic` under available keyboard engines.
+The output should include `compose` under available keyboard engines.
 
 ## What you have learned
 
-- How to build `typio-engine-basic` as a release engine executable.
+- How to build `typio-engine-compose` as a release engine executable.
 - How to run its test suite.
 - Where to place the manifest so the Typio host discovers it.
 

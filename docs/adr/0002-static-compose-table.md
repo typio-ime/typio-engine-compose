@@ -6,11 +6,11 @@ Accepted
 
 ## Context
 
-`typio-engine-basic` needs to support accented characters via compose sequences. A full compose system (like XCompose) supports multi-key sequences, user-defined rules, and locale-specific tables loaded from files.
+`typio-engine-compose` needs to support accented characters via compose sequences. A full compose system (like XCompose) supports multi-key sequences, user-defined rules, and locale-specific tables loaded from files.
 
 ## Decision
 
-`typio-engine-basic` will use a hard-coded static array (`COMPOSE_RULES`) containing only two-key sequences. There will be no external file loading, no runtime allocation for rule storage, and no multi-key nesting.
+`typio-engine-compose` will use a hard-coded static array (`COMPOSE_RULES`) containing only two-key sequences. There will be no external file loading, no runtime allocation for rule storage, and no multi-key nesting.
 
 ## Consequences
 
@@ -19,7 +19,7 @@ Accepted
 - **Negative**: Users cannot customise rules without recompiling.
 - **Negative**: Only a small, curated set of common accents and punctuation is supported.
 
-If a more capable compose system is needed in the future, it should be implemented as a separate engine plugin rather than growing `typio-engine-basic` beyond its fallback/reference role.
+If a more capable compose system is needed in the future, it should be implemented as a separate engine plugin rather than growing `typio-engine-compose` beyond its fallback/reference role.
 
 ## Related
 

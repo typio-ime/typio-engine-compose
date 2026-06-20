@@ -1,6 +1,6 @@
 # Compose State Machine
 
-`typio-engine-basic` implements a Shift+Alt compose picker. This page explains the state machine that drives it.
+`typio-engine-compose` implements a Shift+Alt compose picker. This page explains the state machine that drives it.
 
 ## States
 

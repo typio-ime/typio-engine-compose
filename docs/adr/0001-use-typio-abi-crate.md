@@ -28,7 +28,7 @@ crate rather than replicating them by hand.
 
 ## Supersession
 
-`typio-engine-basic` was reworked into a native engine executable that
+`typio-engine-compose` was reworked into a native engine executable that
 speaks the Typio Engine Protocol (fd-3 framed IPC) directly. It no longer
 exports a C ABI vtable, so it has no reason to link `typio-abi`. The
 "single source of truth for ABI types" benefit still applies to engines

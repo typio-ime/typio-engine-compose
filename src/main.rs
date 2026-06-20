@@ -290,7 +290,7 @@ struct Frame {
 }
 
 fn engine_hello() -> &'static str {
-    "protocol\t1.0\nengine\tbasic\ntype\tkeyboard"
+    "protocol\t1.0\nengine\tcompose\ntype\tkeyboard"
 }
 
 fn read_frame(reader: &mut impl Read) -> io::Result<Frame> {

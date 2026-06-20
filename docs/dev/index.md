@@ -1,6 +1,6 @@
 # Contributor Documentation
 
-This directory contains documentation for people who build, test, or modify `typio-engine-basic`. For user-facing documentation, see the other `docs/` categories.
+This directory contains documentation for people who build, test, or modify `typio-engine-compose`. For user-facing documentation, see the other `docs/` categories.
 
 ## Pages
 

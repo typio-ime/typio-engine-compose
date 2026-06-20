@@ -2,10 +2,10 @@
 
 | Item | Value |
 |------|-------|
-| Manifest file | `typio-engine-basic.toml` |
+| Manifest file | `typio-engine-compose.toml` |
 | Protocol | `typio-engine-protocol` |
-| Engine command | `./target/release/typio-engine-basic` |
-| Engine name | `basic` |
+| Engine command | `./target/release/typio-engine-compose` |
+| Engine name | `compose` |
 | Engine type | `keyboard` |
 | Required capabilities | `preedit`, `candidates` |
 | Optional capabilities | None |
@@ -42,5 +42,5 @@ hex-encoded):
 internal mode that flips reports the change by appending an `ACTIVE_MODE` line to
 the reply of the request that caused it (`process-key`, `set-active-mode`,
 `reset`, `focus-in`); the framework de-duplicates and notifies the host. The
-basic engine's single `compose` mode is static and quiet, so it reports mode
+compose engine's single `compose` mode is static and quiet, so it reports mode
 only on explicit `list-modes`/`get-active-mode`.

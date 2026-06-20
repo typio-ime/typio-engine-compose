@@ -1,6 +1,6 @@
 # Explanation
 
-Understanding-oriented documentation. These pages explain why `typio-engine-basic` works the way it does.
+Understanding-oriented documentation. These pages explain why `typio-engine-compose` works the way it does.
 
 | Page | Topic |
 |------|-------|

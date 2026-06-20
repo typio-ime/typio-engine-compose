@@ -1,13 +1,13 @@
 # Engine Icons
 
-`typio-engine-basic` provides a single symbolic icon asset that **must be installed separately** by the packager or system administrator. Cargo does not copy data files; the icon is shipped as a source asset only.
+`typio-engine-compose` provides a single symbolic icon asset that **must be installed separately** by the packager or system administrator. Cargo does not copy data files; the icon is shipped as a source asset only.
 
 ## Icon name
 
 The engine reports:
 
 ```
-typio-engine-basic
+typio-engine-compose
 ```
 
 via `TypioEngineInfo.icon`. The host resolves this name against the current icon theme.
@@ -16,7 +16,7 @@ via `TypioEngineInfo.icon`. The host resolves this name against the current icon
 
 | File | Path | Purpose |
 |------|------|---------|
-| Symbolic SVG | [`data/icons/hicolor/symbolic/apps/typio-engine-basic-symbolic.svg`](../../data/icons/hicolor/symbolic/apps/typio-engine-basic-symbolic.svg) | Adaptive monochrome icon for symbolic/icon-only themes. |
+| Symbolic SVG | [`data/icons/hicolor/symbolic/apps/typio-engine-compose-symbolic.svg`](../../data/icons/hicolor/symbolic/apps/typio-engine-compose-symbolic.svg) | Adaptive monochrome icon for symbolic/icon-only themes. |
 
 ## Installation paths
 
@@ -25,19 +25,19 @@ via `TypioEngineInfo.icon`. The host resolves this name against the current icon
 ```text
 /usr/share/icons/hicolor/
 └── symbolic/apps/
-    └── typio-engine-basic-symbolic.svg
+    └── typio-engine-compose-symbolic.svg
 ```
 
 ### Bundled (next to the manifest)
 
 ```text
 share/typio/engines/
-├── typio-engine-basic.toml
+├── typio-engine-compose.toml
 └── icons/
     └── hicolor/
         └── symbolic/
             └── apps/
-                └── typio-engine-basic-symbolic.svg
+                └── typio-engine-compose-symbolic.svg
 ```
 
 The host scans `<engine-dir>/icons/` and exposes it through the tray’s `IconThemePath`, so panels can resolve the symbolic icon automatically.

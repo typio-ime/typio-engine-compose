@@ -16,8 +16,8 @@ cargo build --release
 
 | Profile | Artifact |
 |---------|----------|
-| Debug | `target/debug/typio-engine-basic` |
-| Release | `target/release/typio-engine-basic` |
+| Debug | `target/debug/typio-engine-compose` |
+| Release | `target/release/typio-engine-compose` |
 
 ## Development Run
 
@@ -25,7 +25,7 @@ cargo build --release
 cargo build --release
 ```
 
-`typio-engine-basic.toml` uses `command = "./target/release/typio-engine-basic"`,
+`typio-engine-compose.toml` uses `command = "./target/release/typio-engine-compose"`,
 so the release worker must exist before starting the host.
 
 From the `typio-linux` repository:
@@ -33,7 +33,7 @@ From the `typio-linux` repository:
 ```bash
 LD_LIBRARY_PATH=../libtypio/target/release \
   ./build/src/typio --verbose \
-  --engine-dir ../typio-engine-basic
+  --engine-dir ../typio-engine-compose
 ```
 
 See [How to Package the Engine for Distribution](../how-to/package-for-distribution.md)

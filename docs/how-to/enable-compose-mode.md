@@ -1,6 +1,6 @@
 # How to Use Compose Mode
 
-By default `typio-engine-basic` commits keys directly to the application. The compose picker provides access to extended Latin characters (e.g. `á`, `ñ`, `ü`) via two-key sequences.
+By default `typio-engine-compose` commits keys directly to the application. The compose picker provides access to extended Latin characters (e.g. `á`, `ñ`, `ü`) via two-key sequences.
 
 ## Activate the picker
 

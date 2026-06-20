@@ -8,8 +8,8 @@ cargo build --release
 
 | Artifact | Path |
 |----------|------|
-| Worker executable | `target/release/typio-engine-basic` |
-| Manifest | `typio-engine-basic.toml` |
+| Worker executable | `target/release/typio-engine-compose` |
+| Manifest | `typio-engine-compose.toml` |
 
 ## Test
 
@@ -20,7 +20,7 @@ cargo test
 ## Worker Smoke Test
 
 ```bash
-target/release/typio-engine-basic <<'EOF'
+target/release/typio-engine-compose <<'EOF'
 availability
 shutdown
 EOF
