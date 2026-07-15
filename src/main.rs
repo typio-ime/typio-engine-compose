@@ -6,7 +6,7 @@ const ENGINE_PROTOCOL_FD: i32 = 3;
 const FRAME_MAGIC: u32 = 0x5459_4550;
 const PROTOCOL_MAJOR: u16 = 1;
 const PROTOCOL_MINOR: u16 = 0;
-const MAX_PAYLOAD_LEN: usize = 1 << 20;
+const MAX_PAYLOAD_LEN: usize = 8 << 20;
 const HEADER_LEN: usize = 28;
 
 const MSG_ENGINE_HELLO: u32 = 1;
@@ -252,10 +252,7 @@ fn main() {
         return;
     }
 
-    loop {
-        let Ok(frame) = read_frame(&mut protocol) else {
-            break;
-        };
+    while let Ok(frame) = read_frame(&mut protocol) {
         if frame.message_type != MSG_REQUEST {
             let _ = write_frame(
                 &mut protocol,
@@ -380,6 +377,14 @@ impl Worker {
             }
             "get-active-mode" => {
                 write_mode("ACTIVE_MODE", stdout);
+                false
+            }
+            "list-commands" => {
+                let _ = writeln!(stdout, "OK");
+                false
+            }
+            "invoke-command" => {
+                let _ = writeln!(stdout, "ERR\tNOT_SUPPORTED");
                 false
             }
             "commit-candidate" => {

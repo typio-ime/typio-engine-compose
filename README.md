@@ -19,7 +19,7 @@ manifest, and exchanges Typio Engine Protocol frames over the private engine fd.
 |---|---|
 | Engine implementation | [`src/main.rs`](src/main.rs) |
 | Manifest | [`typio-engine-compose.toml`](typio-engine-compose.toml) |
-| Host framework | [`libtypio`](../libtypio) |
+| Host framework | [Typio `typio-core`](https://github.com/typio-ime/typio/tree/main/crates/typio-core) |
 
 ## Build
 

@@ -28,12 +28,12 @@ cargo build --release
 `typio-engine-compose.toml` uses `command = "./target/release/typio-engine-compose"`,
 so the release worker must exist before starting the host.
 
-From the `typio-linux` repository:
+With a release build of the Typio workspace at `/path/to/typio`:
 
 ```bash
-LD_LIBRARY_PATH=../libtypio/target/release \
-  ./build/src/typio --verbose \
-  --engine-dir ../typio-engine-compose
+LD_LIBRARY_PATH=/path/to/typio/target/release \
+  /path/to/typio/target/release/typio --verbose \
+  --engine-dir "$PWD"
 ```
 
 See [How to Package the Engine for Distribution](../how-to/package-for-distribution.md)
