@@ -5,9 +5,11 @@ display_name = "Compose"
 description = "Latin keyboard engine with Shift+Alt compose picker for accented characters."
 author = "Typio"
 icon = "typio-engine-compose"
-language = "und"
 languages = ["en"]
 command = "./target/release/typio-engine-compose"
 args = []
 required = ["preedit", "candidates"]
 optional = []
+
+[sandbox]
+network = false

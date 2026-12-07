@@ -1,23 +1,11 @@
 use std::fs::File;
-use std::io::{self, Read, Write};
 use std::os::fd::FromRawFd;
 
-const ENGINE_PROTOCOL_FD: i32 = 3;
-const FRAME_MAGIC: u32 = 0x5459_4550;
-const PROTOCOL_MAJOR: u16 = 1;
-const PROTOCOL_MINOR: u16 = 0;
-const MAX_PAYLOAD_LEN: usize = 8 << 20;
-const HEADER_LEN: usize = 28;
-
-const MSG_ENGINE_HELLO: u32 = 1;
-const MSG_HOST_HELLO: u32 = 2;
-const MSG_REQUEST: u32 = 3;
-const MSG_RESPONSE: u32 = 4;
-const MSG_ERROR: u32 = 6;
-
-const MOD_CTRL: u32 = 1 << 1;
-const MOD_ALT: u32 = 1 << 2;
-const MOD_SUPER: u32 = 1 << 3;
+use typio_engine_protocol::{
+    read_frame, write_frame, Availability, Candidate, Composition, EngineHello, EngineKind, Frame,
+    HostHello, KeyEvent, KeyResult, KeyState, MessageType, Mode, ModeSalience, PreeditFormat,
+    PreeditSegment, Reply, ReplyRecord, Request, ENGINE_PROTOCOL_FD, MOD_ALT, MOD_CTRL, MOD_SUPER,
+};
 
 const KEY_BACKSPACE: u32 = 0xff08;
 const KEY_RETURN: u32 = 0xff0d;
@@ -213,14 +201,6 @@ impl ComposePicker {
     }
 }
 
-#[derive(Clone, Copy)]
-struct KeyEvent {
-    is_press: bool,
-    keysym: u32,
-    modifiers: u32,
-    unicode: u32,
-}
-
 fn main() {
     let fd = std::env::var("TYPIO_ENGINE_FD")
         .ok()
@@ -229,216 +209,144 @@ fn main() {
     let mut protocol = unsafe { File::from_raw_fd(fd) };
     let mut worker = Worker::default();
 
+    let hello = EngineHello {
+        engine: "compose".to_string(),
+        kind: EngineKind::Keyboard,
+        schema: Vec::new(),
+    };
     if write_frame(
         &mut protocol,
-        MSG_ENGINE_HELLO,
-        0,
-        engine_hello().as_bytes(),
+        &Frame::new(MessageType::EngineHello, 0, hello.encode()),
     )
     .is_err()
     {
         return;
     }
-    let Ok(host_hello) = read_frame(&mut protocol) else {
+
+    let Ok(host_frame) = read_frame(&mut protocol) else {
         return;
     };
-    if host_hello.message_type != MSG_HOST_HELLO {
+    if host_frame.message_type != MessageType::HostHello
+        || HostHello::decode(&host_frame.payload).is_err()
+    {
         let _ = write_frame(
             &mut protocol,
-            MSG_ERROR,
-            host_hello.request_id,
-            b"expected host hello",
+            &Frame::new(
+                MessageType::Error,
+                host_frame.request_id,
+                b"expected valid host hello".to_vec(),
+            ),
         );
         return;
     }
 
     while let Ok(frame) = read_frame(&mut protocol) {
-        if frame.message_type != MSG_REQUEST {
+        if frame.message_type != MessageType::Request {
             let _ = write_frame(
                 &mut protocol,
-                MSG_ERROR,
-                frame.request_id,
-                b"expected request",
+                &Frame::new(
+                    MessageType::Error,
+                    frame.request_id,
+                    b"expected request".to_vec(),
+                ),
             );
             continue;
         }
-        let Ok(line) = String::from_utf8(frame.payload) else {
+        let Ok(request) = Request::decode(&frame.payload) else {
             let _ = write_frame(
                 &mut protocol,
-                MSG_ERROR,
-                frame.request_id,
-                b"invalid request utf-8",
+                &Frame::new(
+                    MessageType::Error,
+                    frame.request_id,
+                    b"malformed request".to_vec(),
+                ),
             );
             continue;
         };
-        if line == "shutdown" {
+        if request == Request::Shutdown {
             break;
         }
-        let mut response = Vec::new();
-        worker.handle_request(&line, &mut response);
-        let _ = write_frame(&mut protocol, MSG_RESPONSE, frame.request_id, &response);
+        let reply = worker.handle_request(request);
+        let _ = write_frame(
+            &mut protocol,
+            &Frame::new(MessageType::Response, frame.request_id, reply.encode()),
+        );
     }
-}
-
-struct Frame {
-    message_type: u32,
-    request_id: u64,
-    payload: Vec<u8>,
-}
-
-fn engine_hello() -> &'static str {
-    "protocol\t1.0\nengine\tcompose\ntype\tkeyboard"
-}
-
-fn read_frame(reader: &mut impl Read) -> io::Result<Frame> {
-    let mut header = [0u8; HEADER_LEN];
-    reader.read_exact(&mut header)?;
-    let magic = u32::from_be_bytes(header[0..4].try_into().unwrap());
-    if magic != FRAME_MAGIC {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "bad frame magic",
-        ));
-    }
-    let major = u16::from_be_bytes(header[4..6].try_into().unwrap());
-    if major != PROTOCOL_MAJOR {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "unsupported protocol major",
-        ));
-    }
-    let message_type = u32::from_be_bytes(header[8..12].try_into().unwrap());
-    let request_id = u64::from_be_bytes(header[16..24].try_into().unwrap());
-    let payload_len = u32::from_be_bytes(header[24..28].try_into().unwrap()) as usize;
-    if payload_len > MAX_PAYLOAD_LEN {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "oversized frame",
-        ));
-    }
-    let mut payload = vec![0u8; payload_len];
-    reader.read_exact(&mut payload)?;
-    Ok(Frame {
-        message_type,
-        request_id,
-        payload,
-    })
-}
-
-fn write_frame(
-    writer: &mut impl Write,
-    message_type: u32,
-    request_id: u64,
-    payload: &[u8],
-) -> io::Result<()> {
-    if payload.len() > MAX_PAYLOAD_LEN {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "oversized frame",
-        ));
-    }
-    let mut header = [0u8; HEADER_LEN];
-    header[0..4].copy_from_slice(&FRAME_MAGIC.to_be_bytes());
-    header[4..6].copy_from_slice(&PROTOCOL_MAJOR.to_be_bytes());
-    header[6..8].copy_from_slice(&PROTOCOL_MINOR.to_be_bytes());
-    header[8..12].copy_from_slice(&message_type.to_be_bytes());
-    header[12..16].copy_from_slice(&0u32.to_be_bytes());
-    header[16..24].copy_from_slice(&request_id.to_be_bytes());
-    header[24..28].copy_from_slice(&(payload.len() as u32).to_be_bytes());
-    writer.write_all(&header)?;
-    writer.write_all(payload)?;
-    writer.flush()
 }
 
 impl Worker {
-    fn handle_request(&mut self, line: &str, stdout: &mut impl Write) {
-        let mut fields = line.split('\t');
-        let emit_mode = match fields.next().unwrap_or("") {
-            "init" | "deactivate" | "focus-out" | "reload-config" => {
-                let _ = writeln!(stdout, "OK");
+    fn handle_request(&mut self, request: Request) -> Reply {
+        let mut records = Vec::new();
+        let emit_mode = match request {
+            Request::Initialize
+            | Request::Deactivate
+            | Request::FocusOut(_)
+            | Request::ReloadConfig
+            | Request::ListCommands
+            | Request::Cancel(_) => {
+                records.push(ReplyRecord::Ok);
                 false
             }
-            "focus-in" | "set-active-mode" => {
-                let _ = writeln!(stdout, "OK");
+            Request::FocusIn(_) | Request::SetActiveMode { .. } => {
+                records.push(ReplyRecord::Ok);
                 true
             }
-            "reset" => {
-                self.reset(stdout);
-                let _ = writeln!(stdout, "OK");
+            Request::Reset(_) => {
+                self.reset(&mut records);
+                records.push(ReplyRecord::Ok);
                 true
             }
-            "availability" => {
-                let _ = writeln!(stdout, "AVAILABILITY\tREADY");
+            Request::Availability => {
+                records.push(ReplyRecord::Availability(Availability::Ready));
                 false
             }
-            "list-modes" => {
-                write_mode("MODE", stdout);
+            Request::ListModes => {
+                records.push(ReplyRecord::Mode(compose_mode()));
                 false
             }
-            "get-active-mode" => {
-                write_mode("ACTIVE_MODE", stdout);
+            Request::GetActiveMode(_) => {
+                records.push(ReplyRecord::ActiveMode(compose_mode()));
                 false
             }
-            "list-commands" => {
-                let _ = writeln!(stdout, "OK");
+            Request::InvokeCommand(_) | Request::ProcessAudio(_) => {
+                records.push(ReplyRecord::Error("NOT_SUPPORTED".to_string()));
                 false
             }
-            "invoke-command" => {
-                let _ = writeln!(stdout, "ERR\tNOT_SUPPORTED");
-                false
-            }
-            "commit-candidate" => {
-                let _ctx = fields.next();
-                let index = fields
-                    .next()
-                    .and_then(|v| v.parse::<usize>().ok())
-                    .unwrap_or(0);
-                if self.commit_candidate(index, stdout) {
-                    let _ = writeln!(stdout, "OK");
+            Request::CommitCandidate { index, .. } => {
+                if index >= 0 && self.commit_candidate(index as usize, &mut records) {
+                    records.push(ReplyRecord::Ok);
                 } else {
-                    let _ = writeln!(stdout, "ERR\tinvalid candidate");
+                    records.push(ReplyRecord::Error("invalid candidate".to_string()));
                 }
                 false
             }
-            "process-key" => {
-                let _ctx = fields.next();
-                let state = fields.next().unwrap_or("");
-                let _keycode = fields.next();
-                let event = KeyEvent {
-                    is_press: state == "press",
-                    keysym: parse_u32(fields.next()),
-                    modifiers: parse_u32(fields.next()),
-                    unicode: parse_u32(fields.next()),
-                };
-                self.process_key(event, stdout);
+            Request::ProcessKey(event) => {
+                self.process_key(&event, &mut records);
                 true
             }
-            _ => {
-                let _ = writeln!(stdout, "ERR\tunknown request");
-                false
-            }
+            Request::Shutdown => unreachable!(),
         };
         if emit_mode {
-            write_mode("ACTIVE_MODE", stdout);
+            records.push(ReplyRecord::ActiveMode(compose_mode()));
         }
-        write_end(stdout);
+        Reply { records }
     }
 
-    fn process_key(&mut self, event: KeyEvent, stdout: &mut impl Write) {
+    fn process_key(&mut self, event: &KeyEvent, records: &mut Vec<ReplyRecord>) {
         let is_shift = event.keysym == KEY_SHIFT_L || event.keysym == KEY_SHIFT_R;
         let is_alt = event.keysym == KEY_ALT_L || event.keysym == KEY_ALT_R;
 
-        if !event.is_press {
+        if event.state != KeyState::Press {
             if is_shift {
                 self.shift_chord_pending = false;
             }
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
             return;
         }
 
         if is_shift {
             self.shift_chord_pending = true;
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
             return;
         }
 
@@ -446,145 +354,144 @@ impl Worker {
             if self.shift_chord_pending {
                 self.shift_chord_pending = false;
                 if self.picker.active {
-                    self.reset(stdout);
+                    self.reset(records);
                 } else {
                     self.picker.activate();
-                    self.write_composition(stdout);
+                    self.push_composition(records);
                 }
-                let _ = writeln!(stdout, "RESULT\tHANDLED");
+                records.push(ReplyRecord::KeyResult(KeyResult::Handled));
             } else {
-                let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+                records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
             }
             return;
         }
 
         self.shift_chord_pending = false;
         if has_blocking_modifiers(event.modifiers) {
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
             return;
         }
 
         if self.picker.active {
-            self.process_picker_key(event, stdout);
+            self.process_picker_key(event, records);
             return;
         }
 
         if event.unicode >= 0x20 && event.unicode != 0x7f {
-            let text = codepoint_to_string(event.unicode);
-            let _ = writeln!(stdout, "RESULT\tCOMMITTED");
-            let _ = writeln!(stdout, "COMMIT\t{}", hex_encode(text.as_bytes()));
+            records.push(ReplyRecord::KeyResult(KeyResult::Handled));
+            records.push(ReplyRecord::Commit(codepoint_to_string(event.unicode)));
         } else {
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
         }
     }
 
-    fn process_picker_key(&mut self, event: KeyEvent, stdout: &mut impl Write) {
+    fn process_picker_key(&mut self, event: &KeyEvent, records: &mut Vec<ReplyRecord>) {
         if event.keysym == KEY_ESCAPE {
-            self.reset(stdout);
-            let _ = writeln!(stdout, "RESULT\tHANDLED");
+            self.reset(records);
+            records.push(ReplyRecord::KeyResult(KeyResult::Handled));
             return;
         }
 
         if event.keysym == KEY_BACKSPACE {
             if self.picker.backspace() {
-                self.write_composition(stdout);
-                let _ = writeln!(stdout, "RESULT\tCOMPOSING");
+                self.push_composition(records);
             } else {
-                self.reset(stdout);
-                let _ = writeln!(stdout, "RESULT\tHANDLED");
+                self.reset(records);
             }
+            records.push(ReplyRecord::KeyResult(KeyResult::Handled));
             return;
         }
 
         if event.keysym == KEY_SPACE || event.keysym == KEY_RETURN || event.keysym == KEY_KP_ENTER {
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
             return;
         }
 
         if !self.picker.candidates.is_empty() && (0x30..=0x39).contains(&event.keysym) {
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
             return;
         }
 
         if event.unicode >= 0x20 && event.unicode != 0x7f {
             self.picker.append_char(event.unicode);
-            self.write_composition(stdout);
-            let _ = writeln!(stdout, "RESULT\tCOMPOSING");
+            self.push_composition(records);
+            records.push(ReplyRecord::KeyResult(KeyResult::Handled));
         } else {
-            let _ = writeln!(stdout, "RESULT\tNOT_HANDLED");
+            records.push(ReplyRecord::KeyResult(KeyResult::NotHandled));
         }
     }
 
-    fn commit_candidate(&mut self, index: usize, stdout: &mut impl Write) -> bool {
+    fn commit_candidate(&mut self, index: usize, records: &mut Vec<ReplyRecord>) -> bool {
         let Some(text) = self.picker.candidates.get(index).cloned() else {
             return false;
         };
         self.picker.deactivate();
-        let _ = writeln!(stdout, "COMMIT\t{}", hex_encode(text.as_bytes()));
+        records.push(ReplyRecord::Commit(text));
         true
     }
 
-    fn reset(&mut self, stdout: &mut impl Write) {
+    fn reset(&mut self, records: &mut Vec<ReplyRecord>) {
         if self.picker.active {
-            let _ = writeln!(stdout, "CLEAR");
+            records.push(ReplyRecord::Clear);
         }
         self.picker.deactivate();
     }
 
-    fn write_composition(&self, stdout: &mut impl Write) {
-        let segments = hex_encode(self.picker.buffer.as_bytes());
+    fn push_composition(&self, records: &mut Vec<ReplyRecord>) {
+        let segments = if self.picker.buffer.is_empty() {
+            Vec::new()
+        } else {
+            vec![PreeditSegment {
+                text: self.picker.buffer.clone(),
+                format: PreeditFormat::Underline,
+            }]
+        };
         let candidates = self
             .picker
             .candidates
             .iter()
-            .map(|s| hex_encode(s.as_bytes()))
-            .collect::<Vec<_>>()
-            .join(",");
-        let cursor = self.picker.buffer.chars().count();
-        let count = self.picker.candidates.len();
-        let _ = writeln!(
-            stdout,
-            "COMPOSITION\t{cursor}\t0\t{count}\t{count}\t{}\t0\t0\t{HOST_SEL_ALL}\t{segments}\t{candidates}",
-            self.picker.selected
-        );
+            .map(|text| Candidate {
+                text: text.clone(),
+                comment: None,
+                label: None,
+            })
+            .collect::<Vec<_>>();
+        let count = candidates.len() as i32;
+        records.push(ReplyRecord::Composition(Composition {
+            segments,
+            cursor_pos: self.picker.buffer.chars().count() as i32,
+            candidates,
+            page: 0,
+            page_size: count,
+            total: count,
+            selected: self.picker.selected,
+            has_prev: false,
+            has_next: false,
+            host_managed_selection: HOST_SEL_ALL,
+        }));
     }
 }
 
-fn write_mode(prefix: &str, stdout: &mut impl Write) {
-    let _ = writeln!(
-        stdout,
-        "{prefix}\t{}\t{}\t{}\t\t\t\t\t1\t0",
-        hex_encode(b"compose"),
-        hex_encode(b"Compose"),
-        hex_encode(b"Abc")
-    );
-}
-
-fn write_end(stdout: &mut impl Write) {
-    let _ = writeln!(stdout, "END");
-    let _ = stdout.flush();
+fn compose_mode() -> Mode {
+    Mode {
+        id: "compose".to_string(),
+        label: "Compose".to_string(),
+        display_label: Some("Abc".to_string()),
+        icon: None,
+        profile_id: None,
+        profile_label: None,
+        description: None,
+        is_active: true,
+        salience: ModeSalience::Quiet,
+    }
 }
 
 fn has_blocking_modifiers(modifiers: u32) -> bool {
     (modifiers & (MOD_CTRL | MOD_ALT | MOD_SUPER)) != 0
 }
 
-fn parse_u32(value: Option<&str>) -> u32 {
-    value.and_then(|v| v.parse::<u32>().ok()).unwrap_or(0)
-}
-
 fn codepoint_to_string(codepoint: u32) -> String {
     char::from_u32(codepoint).unwrap_or('\u{fffd}').to_string()
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0x0f) as usize] as char);
-    }
-    out
 }
 
 #[cfg(test)]
