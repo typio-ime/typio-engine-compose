@@ -6,4 +6,4 @@ Task-oriented guides. Each page solves a specific problem. Assume you already kn
 |-------|-------------------|
 | [Enable compose mode](enable-compose-mode.md) | Turn on two-key compose sequences for accented characters. |
 | [Add a compose rule](add-compose-rule.md) | Extend the built-in compose table with a new sequence. |
-| [Package the engine for distribution](package-for-distribution.md) | Build a releasable `.so` and verify ABI compatibility. |
+| [Package the engine for distribution](package-for-distribution.md) | Stage the executable, manifest, and icons and check the installed worker. |

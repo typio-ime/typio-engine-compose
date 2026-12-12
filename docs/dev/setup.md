@@ -1,40 +1,16 @@
 # Development Setup
 
-## Prerequisites
-
-| Tool | Minimum version | Purpose |
-|------|-----------------|---------|
-| Rust | stable (edition 2021) | Builds the engine executable |
-| cargo | bundled with Rust | Runs builds and tests |
-
-## Build
+Follow the [build instructions](../../README.md) with the stable Rust toolchain.
+The compose table is compiled into the worker.
 
 ```bash
-cargo build
-cargo build --release
+cargo fmt -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo build --locked --release
+typio-engine-check ./typio-engine-compose.toml
 ```
 
-| Profile | Artifact |
-|---------|----------|
-| Debug | `target/debug/typio-engine-compose` |
-| Release | `target/release/typio-engine-compose` |
-
-## Development Run
-
-```bash
-cargo build --release
-```
-
-`typio-engine-compose.toml` uses `command = "./target/release/typio-engine-compose"`,
-so the release worker must exist before starting the host.
-
-With a release build of the Typio workspace at `/path/to/typio`:
-
-```bash
-LD_LIBRARY_PATH=/path/to/typio/target/release \
-  /path/to/typio/target/release/typio --verbose \
-  --engine-dir "$PWD"
-```
-
-See [How to Package the Engine for Distribution](../how-to/package-for-distribution.md)
-for production installation.
+The checker and daemon use the repository manifest for development. They
+search `target/release` before `target/debug`, so rebuild the release binary
+before checking changes. The worker uses Engine Protocol v2 on fd 3.

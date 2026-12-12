@@ -19,12 +19,12 @@ manifest, and exchanges Typio Engine Protocol frames over the private engine fd.
 |---|---|
 | Engine implementation | [`src/main.rs`](src/main.rs) |
 | Manifest | [`typio-engine-compose.toml`](typio-engine-compose.toml) |
-| Host framework | [Typio `typio-core`](https://github.com/typio-ime/typio/tree/main/crates/typio-core) |
+| Host framework | [Typio runtime](https://github.com/typio-ime/typio/tree/main/crates/typio-runtime) |
 
 ## Build
 
 ```bash
-cargo build --release
+cargo build --locked --release
 ```
 
 The output is `target/release/typio-engine-compose`.
@@ -38,7 +38,8 @@ typio --engine-dir "$PWD"
 ## Test
 
 ```bash
-cargo test
+cargo test --locked
+typio-engine-check ./typio-engine-compose.toml
 ```
 
 Unit tests cover the compose state machine.

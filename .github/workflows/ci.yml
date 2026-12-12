@@ -15,16 +15,25 @@ env:
 
 jobs:
   check:
-    name: Format, lint, and test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Format
-        run: cargo fmt -- --check
+      - name: Check and build the worker
+        run: |
+          cargo fmt -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --all-targets
+          cargo build --release --locked
 
-      - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Check out Typio
+        uses: actions/checkout@v4
+        with:
+          repository: typio-ime/typio
+          path: _typio
 
-      - name: Test
-        run: cargo test --locked --all-targets
+      - name: Build the conformance checker
+        run: cargo build --locked --release -p typio-engine-check --manifest-path _typio/Cargo.toml
+
+      - name: Validate worker and resources
+        run: ./_typio/target/release/typio-engine-check ./typio-engine-compose.toml

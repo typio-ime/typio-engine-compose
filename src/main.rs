@@ -202,11 +202,7 @@ impl ComposePicker {
 }
 
 fn main() {
-    let fd = std::env::var("TYPIO_ENGINE_FD")
-        .ok()
-        .and_then(|value| value.parse::<i32>().ok())
-        .unwrap_or(ENGINE_PROTOCOL_FD);
-    let mut protocol = unsafe { File::from_raw_fd(fd) };
+    let mut protocol = unsafe { File::from_raw_fd(ENGINE_PROTOCOL_FD) };
     let mut worker = Worker::default();
 
     let hello = EngineHello {
@@ -227,7 +223,9 @@ fn main() {
         return;
     };
     if host_frame.message_type != MessageType::HostHello
-        || HostHello::decode(&host_frame.payload).is_err()
+        || host_frame.request_id != 0
+        || !matches!(HostHello::decode(&host_frame.payload), Ok(host)
+            if host.engine == hello.engine && host.kind == hello.kind)
     {
         let _ = write_frame(
             &mut protocol,
@@ -241,7 +239,7 @@ fn main() {
     }
 
     while let Ok(frame) = read_frame(&mut protocol) {
-        if frame.message_type != MessageType::Request {
+        if frame.message_type != MessageType::Request || frame.request_id == 0 {
             let _ = write_frame(
                 &mut protocol,
                 &Frame::new(

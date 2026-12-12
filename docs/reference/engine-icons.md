@@ -10,7 +10,7 @@ The engine reports:
 typio-engine-compose
 ```
 
-via `TypioEngineInfo.icon`. The host resolves this name against the current icon theme.
+via the manifest’s `icon` field. The host resolves this name against the current icon theme.
 
 ## Source asset
 
@@ -44,4 +44,4 @@ The host scans `<engine-dir>/icons/` and exposes it through the tray’s `IconTh
 
 ## See also
 
-- [`libtypio` Engine Icon Reference](https://github.com/typio/libtypio/blob/main/docs/reference/engine-icons.md)
+- [Typio engine discovery](https://github.com/typio-ime/typio/blob/main/docs/reference/engine-discovery.md)
