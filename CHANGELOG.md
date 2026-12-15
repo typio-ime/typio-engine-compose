@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Pass-through idle mode**: plain Latin keys now return `KeyResult::NotHandled` instead of synthesizing `Commit`, preserving native application shortcuts, key repeat, terminal, and game behavior (ADR-0003).
+- **Non-conflicting compose triggers**: added XKB `Multi_key` and XKB dead-key support, replaced press-triggered `Shift+Alt` with an order-independent release-triggered chord that never breaks `Shift+Alt+<key>` shortcuts, and published `engines.compose.trigger` (`"shift+alt"`, `"multi_key"`, `"disabled"`) with live `ReloadConfig`.
+- **Engine-owned selection, auto-commit, and paging**: terminal compose sequences (`'e` → `é`, `^1` → `¹`, `---` → `—`, `1/2` → `½`) auto-commit immediately; candidate lists paginate 9 per page with sequence comments; numeric continuations take precedence over index selection.
+- **Lifecycle & protocol hygiene**: isolated state per `context_id`, cleared compose state on `FocusOut`/`Reset`/`Deactivate`/blocking shortcuts, fixed raw `Enter` commit, emitted `Clear` alongside `Commit`, and added 29 unit and protocol-loop tests.
+
 ## [0.3.3] - 2026-12-12
 
 ### Changed

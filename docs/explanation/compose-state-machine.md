@@ -1,67 +1,42 @@
 # Compose State Machine
 
-`typio-engine-compose` implements a Shift+Alt compose picker. This page explains the state machine that drives it.
+`typio-engine-compose` is a pass-through Latin keyboard engine with an on-demand compose picker. This page explains the per-context state machine and design boundaries.
 
 ## States
 
-The engine has two top-level states, determined by `ComposePicker.active`:
+Each input context (`context_id`) independently sits in one of two states:
 
-| State | `active` | Meaning |
-|-------|----------|---------|
-| Raw / Idle | `false` | All printable keys commit directly to the application. |
-| Picker Active | `true` | Typed characters build a search buffer; matching candidates are displayed for selection. |
+| State | Mode ID | Behavior |
+|-------|---------|----------|
+| Idle (Latin) | `latin` (`Abc`) | Every ordinary key returns `KeyResult::NotHandled`, letting the host forward native keyboard events (preserving app shortcuts, key repeat, terminals, and games). |
+| Composing | `compose` (`Cmp`) | Keys build a compose sequence in preedit (`·` when empty), auto-committing terminal matches or presenting paginated candidates. |
 
-## Transitions
+## Triggers
 
-### Idle → Picker Active
+When `engines.compose.trigger` is not `"disabled"`:
 
-Press **Shift+Alt** to toggle the picker on. The engine calls `picker.activate()`, clears the buffer and candidates, and pushes an empty composition to the host.
+1. **XKB `Multi_key`** (`0xff20`): toggles compose mode on press (ignoring key repeat).
+2. **XKB Dead Keys** (`dead_grave`, `dead_acute`, `dead_circumflex`, `dead_tilde`, `dead_macron`, `dead_diaeresis`, `dead_abovering`, `dead_cedilla`, `dead_stroke`): enter compose mode with the corresponding starter character seeded. Pressing `Space` right after a dead key commits its standalone character (e.g. `'` for `dead_acute`, `°` for `dead_abovering`, `¯` for `dead_macron`, `¸` for `dead_cedilla`).
+3. **Release-triggered `Shift+Alt`** (when `trigger = "shift+alt"`): order-independent (`Shift`→`Alt` or `Alt`→`Shift`). Modifier keys themselves always return `NotHandled`. Any intervening non-`Shift`/`Alt` key or foreign modifier (`Ctrl`/`Super`) taints the gesture so chords such as `Shift+Alt+F` never fire.
 
-### Typing in the Picker
+## Lookup, Auto-Commit, and Disambiguation
 
-Each printable key appends a character to the buffer (max 2 characters) and triggers a search:
+- **Single character**: scans the curated static table in table order so common diacritics appear first when searching by base letter (`a` → `á`, `à`, `â`, `ä`, `ã`, `å`, `æ`, `ā`), deduplicated by output, followed by 3-character sequences sharing the starter.
+- **Terminal exact match**: when the buffer exactly matches a rule and no longer rule shares that prefix (e.g. `'e` → `é`, `^1` → `¹`, `---` → `—`, `1/2` → `½`), the engine commits immediately and emits `Clear`.
+- **Ambiguous exact match**: when a longer rule shares the prefix (e.g. `--` → `–` vs `---` → `—`), the exact match is placed first and extensions follow so the user can either press `Space` or keep typing.
+- **Digit keys `1`–`9`**: if `buffer + digit` is a prefix of any rule (e.g. `^1`, `_2`, `1/2`), the digit extends the sequence; otherwise it picks candidate 1–9 on the current page.
 
-1. **One character** — `search_by_base(cp)` finds all rules where the character appears as either the first or second element, producing a broad candidate list.
-2. **Two characters** — `search_exact(first, second)` finds rules matching the exact pair, narrowing to typically 0 or 1 candidate.
+## Engine-Owned Selection and Paging
 
-When candidates exist, the first candidate is auto-selected.
+The engine sets `host_managed_selection = 0` and owns navigation, 9-item pagination (`page`, `has_prev`, `has_next`), raw `Enter` commit, and digit disambiguation as a single source of truth. `Request::CommitCandidate` remains implemented using `page * 9 + index` for pointer selection on the candidate panel, emitting both `Commit` and `Clear`.
 
-### Candidate Selection (Host-Managed)
+## Lifecycle and Cleanup
 
-The engine sets `host_managed_selection` flags on the composition to delegate selection to the host:
+- `FocusOut(ctx)` and `Reset(ctx)` clear compose state and swallowed-press tracking for `ctx`, emitting `Clear` when active.
+- `Deactivate` clears all contexts and resets the chord detector.
+- Blocking shortcuts (`Ctrl`/`Alt`/`Super` + key) pressed while composing cancel compose cleanly (`Clear`) and return `NotHandled` so the shortcut reaches the application.
+- Swallowed press keycodes are tracked per context so the matching key release after an auto-commit or cancel is consumed symmetrically.
 
-| Flag | Key | Host Action |
-|------|-----|-------------|
-| `Navigate` | Up/Down/Left/Right | Host updates the selected index and re-renders the panel. |
-| `Commit` | Space | Host calls `commit_candidate` with the currently selected index. |
-| `IndexPick` | 1–9, 0 | Host calls `commit_candidate` with index 0–8 (1–9) or index 9 (0). |
-| `CommitRaw` | Enter / KP_Enter | Host commits the raw preedit buffer text as-is. |
+## See also
 
-The engine returns `TypioKeyNotHandled` for these keys so the host's candidate guard can intercept them.
-
-Digit keys 0–9 are returned as `NotHandled` **only when candidates are present**. When no candidates exist, digits are appended to the compose buffer like any other printable character (e.g. `^` + `1` produces `¹`).
-
-### Picker → Idle (cancel)
-
-- **Escape**: deactivates the picker, clears the composition.
-- **Shift+Alt** (toggle): deactivates the picker.
-- **Backspace on empty buffer**: deactivates the picker.
-- **Focus out**: triggers `reset`, which deactivates the picker.
-
-### Committing a Candidate
-
-When the host calls `commit_candidate(index)`:
-
-1. The engine retrieves the result character from `picker.candidates[index]`.
-2. Deactivates the picker and clears the text cache.
-3. Calls `typio_input_context_commit` to commit the character. The host automatically clears the preedit and candidate panel.
-
-## Why a static table?
-
-The `COMPOSE_RULES` array is a compile-time constant. This keeps the engine:
-
-- **Zero-allocation** at runtime — no hash maps, no trees.
-- **Self-contained** — no external dictionary files to ship or load.
-- **Predictable** — lookup is a small linear scan over ~117 entries, which is faster than a hash map for this data size.
-
-For a more sophisticated compose system (multi-key sequences, user-defined rules, locale-specific tables), a dedicated compose engine plugin would be more appropriate.
+- [ADR-0003](../adr/0003-passthrough-idle-and-engine-owned-compose.md) — rationale for pass-through idle mode, release-triggered chords, and engine-owned selection.

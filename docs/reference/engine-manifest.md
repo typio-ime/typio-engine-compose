@@ -12,5 +12,6 @@
 
 | Transport | Engine Protocol v2, private fd 3 |
 | Language | `en` |
-| Mode | `compose` |
+| Modes | `latin` (`Abc`, idle pass-through), `compose` (`Cmp`, active compose session) |
+| Config schema | `engines.compose.trigger` |
 | Wire format | [Engine Protocol reference](https://github.com/typio-ime/typio/blob/main/docs/reference/engine-protocol.md) |
